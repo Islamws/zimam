@@ -54,4 +54,18 @@
     <string name="f_auto">تلقائي</string>
     <string name="on">شغّل</string>
     <string name="off">اقفل</string>
+    <string name="copy_details">نسخ التفاصيل</string>
+    <string name="copied">اتنسخت</string>
+    <string name="step_line">خطوة %1$d من ٥ · %2$s</string>
+    <string name="err_cert">التلفزيون ده بيرفض أي اتصال إلا بشهادة تطبيق فيدا الرسمي، وإحنا مش بنشحن شهادة حد تاني. يعني التحكم الكامل في التلفزيون مش هينفع من التطبيق على النسخة دي من الفيرموير.</string>
+    <string name="err_tls">التلفزيون رفض الاتصال المشفّر.</string>
+    <string name="err_tcp">مش لاقي التلفزيون على الشبكة. اتأكد إنه شغّال على نفس الواي فاي.</string>
+    <string name="err_auth">التلفزيون رفض بيانات الدخول.</string>
+    <string name="err_mqtt">التلفزيون قفل الاتصال قبل ما يرد.</string>
+    <string name="err_sub">التلفزيون رفض الاشتراك في قنواته.</string>
+    <string name="err_command">الأمر مبعتش للتلفزيون.</string>
+    <string name="err_pair">الإقران متمّش.</string>
+    <string name="err_other">حصل خطأ.</string>
+    <string name="err_lost">الاتصال بالتلفزيون انقطع.</string>
+    <string name="err_ac">مفيش رد من التكييف.</string>
 </resources>

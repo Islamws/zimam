@@ -54,4 +54,18 @@
     <string name="f_auto">Auto</string>
     <string name="on">On</string>
     <string name="off">Off</string>
+    <string name="copy_details">Copy details</string>
+    <string name="copied">Copied</string>
+    <string name="step_line">Step %1$d of 5 · %2$s</string>
+    <string name="err_cert">This TV accepts nothing but the client certificate from Hisense\'s own VIDAA app, and we do not ship anyone else\'s certificate. Full control of this TV cannot work from this app on this firmware.</string>
+    <string name="err_tls">The TV refused the encrypted connection.</string>
+    <string name="err_tcp">The TV is not answering on the network. Check it is on and on the same Wi-Fi.</string>
+    <string name="err_auth">The TV refused the credentials.</string>
+    <string name="err_mqtt">The TV closed the connection before answering.</string>
+    <string name="err_sub">The TV refused the subscription.</string>
+    <string name="err_command">The command did not reach the TV.</string>
+    <string name="err_pair">Pairing did not finish.</string>
+    <string name="err_other">Something went wrong.</string>
+    <string name="err_lost">The connection to the TV dropped.</string>
+    <string name="err_ac">The air conditioner is not answering.</string>
 </resources>

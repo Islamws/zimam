@@ -11,7 +11,12 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /** A failure with the step it happened at, so the screen can name the step instead of going quiet. */
-class StepException(val step: Int, val label: String, detail: String) : Exception(detail)
+class StepException(
+    val step: Int,
+    val label: String,
+    detail: String,
+    val kind: String = "other"
+) : Exception(detail)
 
 private class RejectedException(val code: Int) : Exception("CONNACK $code")
 
@@ -74,7 +79,7 @@ class VidaaTv(
         } else {
             "the TV refused the credentials"
         }
-        throw StepException(3, "MQTT", reason)
+        throw StepException(3, "MQTT", reason, "auth")
     }
 
     private fun connectOnce(creds: VidaaCredentials.Creds) {
@@ -86,7 +91,7 @@ class VidaaTv(
                 raw.close()
             } catch (_: Exception) {
             }
-            throw StepException(1, "TCP", "$host:$PORT did not answer (${e.message})")
+            throw StepException(1, "TCP", "$host:$PORT did not answer (${e.message})", "tcp")
         }
 
         val tls: SSLSocket
@@ -101,7 +106,7 @@ class VidaaTv(
                 raw.close()
             } catch (_: Exception) {
             }
-            throw StepException(2, "TLS", handshakeDetail(e))
+            throw StepException(2, "TLS", handshakeDetail(e), tlsKind(e.message ?: ""))
         }
 
         val mqtt = MqttClient(tls)
@@ -112,7 +117,13 @@ class VidaaTv(
                 tls.close()
             } catch (_: Exception) {
             }
-            throw StepException(3, "MQTT", "no reply to CONNECT (${e.message})")
+            val detail = e.message ?: e.javaClass.simpleName
+            // A firmware that wants the client certificate from Hisense's own app answers the
+            // first MQTT write with a TLS alert, so it lands here rather than in the handshake.
+            if (isCertificateRequired(detail)) {
+                throw StepException(2, "TLS", detail, "cert")
+            }
+            throw StepException(3, "MQTT", "no reply to CONNECT ($detail)", "mqtt")
         }
         if (code != 0) {
             try {
@@ -133,7 +144,7 @@ class VidaaTv(
                 tls.close()
             } catch (_: Exception) {
             }
-            throw StepException(4, "SUBSCRIBE", e.message ?: "subscribe failed")
+            throw StepException(4, "SUBSCRIBE", e.message ?: "subscribe failed", "subscribe")
         }
 
         mqtt.onMessage = { topic, payload -> onMessage?.invoke(topic, String(payload, Charsets.UTF_8)) }
@@ -223,6 +234,16 @@ class VidaaTv(
         val mqtt = client ?: throw StepException(5, "COMMAND", "not connected")
         mqtt.publish(topic, payload)
     }
+
+    private fun isCertificateRequired(text: String): Boolean {
+        val upper = text.uppercase()
+        return upper.contains("CERTIFICATE_REQUIRED") ||
+            upper.contains("CERTIFICATEREQUIRED") ||
+            upper.contains("TLSV1_ALERT_CERTIFICATE")
+    }
+
+    private fun tlsKind(text: String): String =
+        if (isCertificateRequired(text)) "cert" else "tls"
 
     private fun handshakeDetail(e: Exception): String {
         val text = e.message ?: e.javaClass.simpleName

@@ -21,6 +21,8 @@ class AcScreen(private val activity: MainActivity, private val store: Store) : S
     private var ac: HaierAc? = null
 
     private lateinit var status: TextView
+    private lateinit var copyKey: TextView
+    private var diagnostic: String = ""
     private lateinit var temperature: TextView
     private lateinit var room: TextView
     private lateinit var powerKey: TextView
@@ -71,6 +73,14 @@ class AcScreen(private val activity: MainActivity, private val store: Store) : S
         status.isClickable = true
         status.setOnClickListener { load() }
         column.addView(status)
+
+        copyKey = Ui.key(activity, activity.getString(R.string.copy_details), 12f, Ui.surface(activity), Ui.dim(activity), 10)
+        copyKey.layoutParams = LinearLayout.LayoutParams(Ui.dp(activity, 130), Ui.dp(activity, 36)).apply {
+            topMargin = Ui.dp(activity, 8)
+        }
+        copyKey.visibility = View.GONE
+        copyKey.setOnClickListener { Ui.copy(activity, "Zimam", diagnostic) }
+        column.addView(copyKey)
 
         column.addView(Ui.spacer(activity, 18))
 
@@ -164,7 +174,7 @@ class AcScreen(private val activity: MainActivity, private val store: Store) : S
                     setStatus(activity.getString(R.string.connected), false)
                 }
             } catch (e: Exception) {
-                ui.post { setStatus(explain(e), true) }
+                ui.post { fail(explain(e)) }
             }
         }
     }
@@ -189,11 +199,11 @@ class AcScreen(private val activity: MainActivity, private val store: Store) : S
                     if (result.confirmed) {
                         setStatus(activity.getString(R.string.connected), false)
                     } else {
-                        setStatus("command sent, but the unit did not report back", true)
+                        fail("command sent, but the unit did not report back")
                     }
                 }
             } catch (e: Exception) {
-                ui.post { setStatus(explain(e), true) }
+                ui.post { fail(explain(e)) }
             }
         }
     }
@@ -225,5 +235,17 @@ class AcScreen(private val activity: MainActivity, private val store: Store) : S
     private fun setStatus(message: String, isError: Boolean) {
         status.text = message
         status.setTextColor(if (isError) Ui.bad(activity) else Ui.dim(activity))
+        copyKey.visibility = if (isError) View.VISIBLE else View.GONE
+    }
+
+    /** A plain sentence, with the raw text kept behind the copy button. */
+    private fun fail(raw: String) {
+        setStatus(activity.getString(R.string.err_ac) + "\n" + raw, true)
+        diagnostic = buildString {
+            appendLine("Zimam " + BuildConfig.VERSION_NAME)
+            appendLine("ac host=" + (store.acHost ?: "-") + " mac=" + (store.acMac ?: "-"))
+            appendLine(raw)
+            append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
+        }
     }
 }

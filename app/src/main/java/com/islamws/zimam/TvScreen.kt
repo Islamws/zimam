@@ -14,6 +14,9 @@ import com.islamws.zimam.net.StepException
 import com.islamws.zimam.net.VidaaTv
 import com.islamws.zimam.net.Wol
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class TvScreen(private val activity: MainActivity, private val store: Store) : Screen {
@@ -23,8 +26,10 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
     private var tv: VidaaTv? = null
 
     private lateinit var status: TextView
+    private lateinit var copyKey: TextView
     private lateinit var pairBox: LinearLayout
     private lateinit var pinField: EditText
+    private var diagnostic: String = ""
 
     override val view: View = build()
 
@@ -71,9 +76,16 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         status.setOnClickListener { connect() }
         column.addView(status)
 
+        copyKey = Ui.key(activity, activity.getString(R.string.copy_details), 12f, Ui.surface(activity), Ui.dim(activity), 10)
+        copyKey.layoutParams = LinearLayout.LayoutParams(Ui.dp(activity, 130), Ui.dp(activity, 36)).apply {
+            topMargin = Ui.dp(activity, 8)
+        }
+        copyKey.visibility = View.GONE
+        copyKey.setOnClickListener { Ui.copy(activity, "Zimam", diagnostic) }
+        column.addView(copyKey)
+
         column.addView(Ui.spacer(activity, 14))
 
-        // D-pad
         column.addView(padRow(null, "▲" to "KEY_UP", null))
         column.addView(padRow("◀" to "KEY_LEFT", "OK" to "KEY_OK", "▶" to "KEY_RIGHT"))
         column.addView(padRow(null, "▼" to "KEY_DOWN", null))
@@ -189,7 +201,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
             val client = VidaaTv(host, store.tvMac, store.tvClientId, store.tvUser, store.tvPass)
             client.onMessage = { topic, payload -> handleMessage(topic, payload) }
             client.onLost = { reason ->
-                ui.post { setStatus("disconnected: $reason", true) }
+                ui.post { fail(reason, 0, "", "lost") }
             }
             try {
                 client.open()
@@ -199,16 +211,12 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
                 store.tvPass = client.password
                 ui.post {
                     setStatus(activity.getString(R.string.connected), false)
-                    if (!store.tvPaired) {
-                        showPairing()
-                    } else {
-                        client.requestVolume()
-                    }
+                    if (!store.tvPaired) showPairing() else client.requestVolume()
                 }
             } catch (e: StepException) {
-                ui.post { setStatus("step ${e.step} ${e.label}: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", e.step, e.label, e.kind) }
             } catch (e: Exception) {
-                ui.post { setStatus(e.message ?: e.javaClass.simpleName, true) }
+                ui.post { fail(e.message ?: e.javaClass.simpleName, 0, "", "other") }
             }
         }
     }
@@ -216,14 +224,14 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
     private fun send(key: String) {
         val client = tv
         if (client == null) {
-            if (key == "KEY_POWER") wake() else setStatus("not connected — tap this line to retry", true)
+            if (key == "KEY_POWER") wake() else fail("not connected", 5, "COMMAND", "command")
             return
         }
         worker.execute {
             try {
                 client.sendKey(key)
             } catch (e: Exception) {
-                ui.post { setStatus("step 5 COMMAND: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", 5, "COMMAND", "command") }
             }
         }
     }
@@ -234,7 +242,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
             try {
                 client.setSource(id)
             } catch (e: Exception) {
-                ui.post { setStatus("step 5 COMMAND: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", 5, "COMMAND", "command") }
             }
         }
     }
@@ -242,15 +250,15 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
     private fun wake() {
         val mac = store.tvMac
         if (mac.isNullOrBlank()) {
-            setStatus("TV is off and there is no MAC saved for Wake-on-LAN", true)
+            fail("no MAC saved for Wake-on-LAN", 0, "", "other")
             return
         }
         worker.execute {
             try {
                 Wol.wake(mac)
-                ui.post { setStatus("wake-on-LAN sent — give it a few seconds, then tap to reconnect", false) }
+                ui.post { setStatus("wake-on-LAN sent — give it a few seconds, then tap here to reconnect", false) }
             } catch (e: Exception) {
-                ui.post { setStatus("wake-on-LAN failed: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", 0, "", "other") }
             }
         }
     }
@@ -267,7 +275,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
             try {
                 client.startPairing()
             } catch (e: Exception) {
-                ui.post { setStatus("step 5 PAIR: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", 5, "PAIR", "pair") }
             }
         }
     }
@@ -284,9 +292,9 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
             try {
                 client.sendPin(pin)
             } catch (e: StepException) {
-                ui.post { setStatus("step ${e.step} ${e.label}: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", e.step, e.label, e.kind) }
             } catch (e: Exception) {
-                ui.post { setStatus("step 5 PAIR: ${e.message}", true) }
+                ui.post { fail(e.message ?: "", 5, "PAIR", "pair") }
             }
         }
     }
@@ -332,8 +340,40 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         }
     }
 
+    // ------------------------------------------------------------- failures
+
+    /**
+     * One plain sentence the user can act on, the step it failed at underneath, and the raw
+     * text kept behind the copy button for when the details are needed.
+     */
+    private fun fail(raw: String, step: Int, label: String, kind: String) {
+        val message = when (kind) {
+            "cert" -> activity.getString(R.string.err_cert)
+            "tls" -> activity.getString(R.string.err_tls)
+            "tcp" -> activity.getString(R.string.err_tcp)
+            "auth" -> activity.getString(R.string.err_auth)
+            "mqtt" -> activity.getString(R.string.err_mqtt)
+            "subscribe" -> activity.getString(R.string.err_sub)
+            "command" -> activity.getString(R.string.err_command)
+            "pair" -> activity.getString(R.string.err_pair)
+            "lost" -> activity.getString(R.string.err_lost)
+            else -> activity.getString(R.string.err_other)
+        }
+        val line = if (step > 0) activity.getString(R.string.step_line, step, label) else label
+        setStatus(if (line.isBlank()) message else message + "\n" + line, true)
+        diagnostic = buildString {
+            appendLine("Zimam " + BuildConfig.VERSION_NAME)
+            appendLine("step $step $label kind=$kind")
+            appendLine("host=" + (store.tvHost ?: "-") + " mac=" + (store.tvMac ?: "-") +
+                " client=" + (store.tvClientId ?: "-"))
+            appendLine(raw)
+            append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+        }
+    }
+
     private fun setStatus(message: String, isError: Boolean) {
         status.text = message
         status.setTextColor(if (isError) Ui.bad(activity) else Ui.dim(activity))
+        copyKey.visibility = if (isError) View.VISIBLE else View.GONE
     }
 }

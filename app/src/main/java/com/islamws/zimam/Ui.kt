@@ -1,6 +1,9 @@
 package com.islamws.zimam
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -78,6 +81,12 @@ object Ui {
             val gap = dp(context, 4)
             setMargins(gap, gap, gap, gap)
         }
+
+    fun copy(context: Context, label: String, text: String) {
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        manager.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
 
     fun spacer(context: Context, heightDp: Int): View =
         View(context).apply { layoutParams = LinearLayout.LayoutParams(1, dp(context, heightDp)) }
