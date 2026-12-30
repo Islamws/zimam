@@ -27,6 +27,8 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
 
     private lateinit var status: TextView
     private lateinit var copyKey: TextView
+    private lateinit var blockNote: TextView
+    private val keys = ArrayList<View>()
     private lateinit var pairBox: LinearLayout
     private lateinit var pinField: EditText
     private var diagnostic: String = ""
@@ -83,6 +85,11 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         copyKey.visibility = View.GONE
         copyKey.setOnClickListener { Ui.copy(activity, "Zimam", diagnostic) }
         column.addView(copyKey)
+
+        blockNote = Ui.label(activity, activity.getString(R.string.keys_blocked), 12f, Ui.dim(activity))
+        blockNote.setPadding(0, Ui.dp(activity, 10), 0, 0)
+        blockNote.visibility = View.GONE
+        column.addView(blockNote)
 
         column.addView(Ui.spacer(activity, 14))
 
@@ -153,6 +160,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
 
         val scroll = ScrollView(activity)
         scroll.addView(column)
+        setKeys(false, activity.getString(R.string.keys_blocked))
         return scroll
     }
 
@@ -180,6 +188,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         val cell = Ui.key(activity, text, 18f, Ui.surface(activity), Ui.text(activity), 16)
         cell.layoutParams = params
         cell.setOnClickListener { send(key) }
+        keys.add(cell)
         return cell
     }
 
@@ -189,6 +198,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         cell.setOnClickListener {
             if (sourceId != null) setSource(sourceId.toString()) else if (key != null) send(key)
         }
+        keys.add(cell)
         return cell
     }
 
@@ -211,6 +221,7 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
                 store.tvPass = client.password
                 ui.post {
                     setStatus(activity.getString(R.string.connected), false)
+                    setKeys(true, "")
                     if (!store.tvPaired) showPairing() else client.requestVolume()
                 }
             } catch (e: StepException) {
@@ -361,6 +372,11 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
         }
         val line = if (step > 0) activity.getString(R.string.step_line, step, label) else label
         setStatus(if (line.isBlank()) message else message + "\n" + line, true)
+        val note = when (kind) {
+            "cert" -> activity.getString(R.string.keys_blocked_cert) + "\n" + activity.getString(R.string.keys_blocked_wol)
+            else -> activity.getString(R.string.keys_blocked)
+        }
+        setKeys(false, note)
         diagnostic = buildString {
             appendLine("Zimam " + BuildConfig.VERSION_NAME)
             appendLine("step $step $label kind=$kind")
@@ -369,6 +385,17 @@ class TvScreen(private val activity: MainActivity, private val store: Store) : S
             appendLine(raw)
             append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
         }
+    }
+
+    /** Keys that cannot work look like they cannot work, and say why, instead of doing nothing. */
+    private fun setKeys(enabled: Boolean, note: String) {
+        for (key in keys) {
+            key.isEnabled = enabled
+            key.isClickable = enabled
+            key.alpha = if (enabled) 1f else 0.32f
+        }
+        blockNote.text = note
+        blockNote.visibility = if (enabled || note.isBlank()) View.GONE else View.VISIBLE
     }
 
     private fun setStatus(message: String, isError: Boolean) {

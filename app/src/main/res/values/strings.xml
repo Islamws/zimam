@@ -68,4 +68,7 @@
     <string name="err_other">حصل خطأ.</string>
     <string name="err_lost">الاتصال بالتلفزيون انقطع.</string>
     <string name="err_ac">مفيش رد من التكييف.</string>
+    <string name="keys_blocked_cert">الأزرار تحت مقفولة: التلفزيون ده مش بيقبل غير شهادة تطبيق فيدا الرسمي، فالتحكم منه مش هينفع من هنا.</string>
+    <string name="keys_blocked">الأزرار تحت مقفولة لحد ما التلفزيون يتوصل.</string>
+    <string name="keys_blocked_wol">زر التشغيل فوق لسه شغّال، بيبعت أمر تشغيل من وضع الاستعداد.</string>
 </resources>

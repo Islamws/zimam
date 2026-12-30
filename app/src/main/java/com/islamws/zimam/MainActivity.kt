@@ -3,6 +3,7 @@ package com.islamws.zimam
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.islamws.zimam.net.LanScan
 import com.islamws.zimam.net.VidaaDiscovery
+import java.util.Locale
 import java.util.concurrent.Executors
 
 interface Screen {
@@ -36,11 +38,26 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useArabic()
         store = Store(this)
         content = FrameLayout(this)
         content.setBackgroundColor(Ui.bg(this))
         setContentView(content)
         showHome()
+    }
+
+    /**
+     * The app is Arabic whatever the phone is set to: he reads Arabic, and a phone in English
+     * used to switch the whole interface, including the failure text, into English.
+     */
+    private fun useArabic() {
+        val locale = Locale.forLanguageTag("ar")
+        Locale.setDefault(locale)
+        val config = Configuration(resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        @Suppress("DEPRECATION")
+        resources.updateConfiguration(config, resources.displayMetrics)
     }
 
     override fun onBackPressed() {
